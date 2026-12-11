@@ -1,9 +1,7 @@
-// เสียงทั้งหมดสร้างด้วย Web Audio (ไม่มีไฟล์เสียง): เอฟเฟกต์ + เพลง Jingle Bells (public domain) แบบกล่องดนตรี
+// เสียงเอฟเฟกต์ทั้งหมดสร้างด้วย Web Audio (ไม่มีไฟล์เสียง)
 let ctx = null;
 let master = null;
-let musicBus = null;
 let muted = localStorage.getItem('hse-ar-muted') === '1';
-let musicTimer = null;
 
 const listeners = new Set();
 export const isMuted = () => muted;
@@ -19,9 +17,6 @@ export function initAudio() {
   master.gain.value = muted ? 0 : 1;
   const comp = ctx.createDynamicsCompressor();
   master.connect(comp).connect(ctx.destination);
-  musicBus = ctx.createGain();
-  musicBus.gain.value = 0.16;
-  musicBus.connect(master);
 }
 
 export function setMuted(m) {
@@ -117,37 +112,4 @@ export function sfxSparkle() {
   if (!ready()) return;
   const t = ctx.currentTime;
   [2093, 2637, 3136, 4186].forEach((f, k) => bell(f, t + k * 0.05, 0.6, 0.05));
-}
-
-// ---------- เพลงพื้นหลัง: Jingle Bells (James Lord Pierpont, 1857 — public domain) ----------
-const N = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, C3: 130.81, F3: 174.61, G3: 196 };
-const chorusA = [['E4', 1], ['E4', 1], ['E4', 2], ['E4', 1], ['E4', 1], ['E4', 2], ['E4', 1], ['G4', 1], ['C4', 1.5], ['D4', 0.5], ['E4', 4],
-  ['F4', 1], ['F4', 1], ['F4', 1.5], ['F4', 0.5], ['F4', 1], ['E4', 1], ['E4', 1], ['E4', 0.5], ['E4', 0.5]];
-const MELODY = [
-  ...chorusA, ['E4', 1], ['D4', 1], ['D4', 1], ['E4', 1], ['D4', 2], ['G4', 2],
-  ...chorusA, ['G4', 1], ['G4', 1], ['F4', 1], ['D4', 1], ['C4', 4],
-];
-const BASS = ['C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'G3', 'G3', 'C3', 'C3', 'C3', 'C3', 'F3', 'C3', 'G3', 'C3']; // 1 ตัวต่อห้อง (4 จังหวะ)
-const BEAT = 0.4; // วินาทีต่อจังหวะ
-
-function scheduleLoop(start) {
-  let t = start;
-  for (const [n, b] of MELODY) {
-    bell(N[n] * 2, t, Math.min(b * BEAT * 2, 1.6), 0.3, musicBus); // กล่องดนตรี (สูงขึ้นหนึ่งคู่แปด)
-    t += b * BEAT;
-  }
-  BASS.forEach((n, i) => tone(N[n], start + i * 4 * BEAT, 4 * BEAT * 0.9, { gain: 0.12, type: 'triangle', to: musicBus, attack: 0.02 }));
-  // กระดิ่งเลื่อนเบาๆ ทุกจังหวะ
-  for (let i = 0; i < 64; i++) noise(start + i * BEAT, 0.09, { gain: i % 2 ? 0.025 : 0.04, freq: 7000, q: 2, to: musicBus });
-  return t;
-}
-
-export function startMusic() {
-  if (!ctx || musicTimer) return;
-  let next = ctx.currentTime + 0.3;
-  next = scheduleLoop(next);
-  // ตั้งเวลาเล่นรอบถัดไปก่อนจบรอบนี้เล็กน้อย
-  musicTimer = setInterval(() => {
-    if (next - ctx.currentTime < 3) next = scheduleLoop(next + BEAT);
-  }, 1000);
 }

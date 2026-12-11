@@ -3,7 +3,7 @@ import { CATEGORIES, POPUPS, BOARD_ASPECT } from './content.js';
 import { buildScene } from './popups.js';
 import { PoseStabilizer } from './stabilizer.js';
 import { openDYK, dykIsOpen, preloadDYK } from './dyk.js';
-import { initAudio, startMusic, setMuted, isMuted, sfxChime, sfxShutter } from './sound.js';
+import { initAudio, setMuted, isMuted, sfxChime, sfxShutter } from './sound.js';
 import { composePhoto, showPhoto, closePhoto, sharePhoto, preloadLogo } from './capture.js';
 
 const PREVIEW = new URLSearchParams(location.search).has('preview');
@@ -67,7 +67,6 @@ function enableTap(renderer, camera, scene3d) {
 
 function onFound(scene3d) {
   preloadDYK();
-  startMusic();
   $('scan').classList.add('hide');
   scene3d.show(now());
   showToast();
