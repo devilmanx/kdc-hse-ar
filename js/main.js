@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CATEGORIES, POPUPS, BOARD_ASPECT } from './content.js';
 import { buildScene } from './popups.js';
+import { PoseStabilizer } from './stabilizer.js';
 
 const PREVIEW = new URLSearchParams(location.search).has('preview');
 const $ = (id) => document.getElementById(id);
@@ -83,12 +84,21 @@ async function startAR() {
   const { renderer, scene, camera } = mindar;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const anchor = mindar.addAnchor(0);
-  const scene3d = await buildScene(anchor.group, POPUPS, BOARD_ASPECT);
-  anchor.onTargetFound = () => onFound(scene3d);
+  // เนื้อหาอยู่ใน group แยก ที่ตามตำแหน่ง anchor ผ่านตัวกรองลดการสั่น
+  const content = new THREE.Group();
+  content.visible = false;
+  scene.add(content);
+  const stabilizer = new PoseStabilizer(anchor.group, content);
+  const scene3d = await buildScene(content, POPUPS, BOARD_ASPECT);
+  anchor.onTargetFound = () => {
+    stabilizer.reset();
+    onFound(scene3d);
+  };
   anchor.onTargetLost = () => onLost(scene3d);
   await mindar.start();
   enableTap(renderer, camera, scene3d);
   renderer.setAnimationLoop(() => {
+    stabilizer.update();
     scene3d.update(now());
     renderer.render(scene, camera);
   });
