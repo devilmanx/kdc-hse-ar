@@ -4,7 +4,7 @@ import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 
 const FONT_URL = 'https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json';
-const KDC_GREEN = '#2E9E3B';
+const IT_BLUE = '#1F63D8';
 
 function textMesh(font, text, size, depth, front, side) {
   const geo = new TextGeometry(text, {
@@ -24,7 +24,7 @@ function textMesh(font, text, size, depth, front, side) {
 export async function makeCredit(aspect) {
   const font = await new FontLoader().loadAsync(FONT_URL);
   const small = textMesh(font, 'Presented by', 0.02, 0.006, '#FFFFFF', '#B9C8BF');
-  const big = textMesh(font, 'IT-KDC', 0.046, 0.014, KDC_GREEN, '#17602A');
+  const big = textMesh(font, 'IT-KDC', 0.046, 0.014, IT_BLUE, '#0D3A8F');
   const gap = 0.016;
   const total = small.userData.width + gap + big.userData.width;
   small.position.x = -total / 2;
