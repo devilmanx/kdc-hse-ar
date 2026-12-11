@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+import { snowCapPlane } from './snow.js';
 
 const FONT_URL = 'https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json';
 const IT_BLUE = '#1F63D8';
@@ -21,10 +22,55 @@ function textMesh(font, text, size, depth, front, side) {
   return mesh;
 }
 
+// หิมะเกาะบนตัวอักษร: วาดรูปทรงตัวอักษรจากฟอนต์เดียวกันลง canvas แล้วสร้างหิมะตามขอบบน
+const PX = 6000; // พิกเซลต่อหน่วย
+function textSnowCap(font, text, size, depth, ratio) {
+  const shapes = font.generateShapes(text, size);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const outlines = shapes.map((sh) => {
+    const pts = sh.getPoints(12);
+    pts.forEach((p) => { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); });
+    return [pts, ...sh.holes.map((h) => h.getPoints(12))];
+  });
+  const m = size * 0.05; // เผื่อขอบมน (bevel) ของตัวอักษร 3D
+  minX -= m; minY -= m; maxX += m; maxY += m;
+  const c = document.createElement('canvas');
+  c.width = Math.ceil((maxX - minX) * PX);
+  c.height = Math.ceil((maxY - minY) * PX);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(PX, 0, 0, -PX, -minX * PX, maxY * PX);
+  ctx.lineWidth = m * 2;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const rings of outlines) for (const pts of rings) {
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+  }
+  ctx.fill('evenodd');
+  ctx.stroke();
+  const cap = snowCapPlane(c, maxX - minX, maxY - minY, ratio);
+  const holder = new THREE.Group();
+  holder.position.set((minX + maxX) / 2, (minY + maxY) / 2, 0);
+  // ซ้อนหิมะ 3 ชั้นตามความหนาตัวอักษร (หน้า กลาง หลัง) ให้ดูเหมือนหิมะคลุมด้านบนของตัวอักษร 3D
+  // clone ใช้ material ร่วมกัน จึงสะสมพร้อมกันทุกชั้น
+  for (const z of [depth * 1.35 + 0.001, depth * 0.5, -depth * 0.35 - 0.001]) {
+    const layer = cap.clone();
+    layer.position.z = z;
+    holder.add(layer);
+  }
+  return { holder, grow: cap.userData.grow };
+}
+
 export async function makeCredit(aspect) {
   const font = await new FontLoader().loadAsync(FONT_URL);
   const small = textMesh(font, 'Presented by', 0.02, 0.006, '#FFFFFF', '#B9C8BF');
   const big = textMesh(font, 'IT-KDC', 0.046, 0.014, IT_BLUE, '#0D3A8F');
+  const caps = [
+    textSnowCap(font, 'Presented by', 0.02, 0.006, 0.018),
+    textSnowCap(font, 'IT-KDC', 0.046, 0.014, 0.032),
+  ];
+  small.add(caps[0].holder);
+  big.add(caps[1].holder);
   const gap = 0.016;
   const total = small.userData.width + gap + big.userData.width;
   small.position.x = -total / 2;
@@ -48,7 +94,8 @@ export async function makeCredit(aspect) {
   group.position.set(0, -aspect / 2 - 0.065, 0);
   group.rotation.x = -0.25; // เอนหาผู้ชมเล็กน้อย
 
-  group.userData.update = (since, t) => {
+  group.userData.update = (since, t, snowDepth = 0) => {
+    caps.forEach((c) => (c.grow.value = snowDepth));
     const k = since < 0 ? 0 : Math.min(Math.max((since - 1.6) / 0.8, 0), 1);
     const e = 1 + 2.70158 * Math.pow(k - 1, 3) + 1.70158 * Math.pow(k - 1, 2); // easeOutBack
     lift.visible = k > 0;

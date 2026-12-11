@@ -111,6 +111,36 @@ export function snowCapCanvas(img, thicknessRatio = 0.04) {
   return { canvas: c, grow: gc, padTop };
 }
 
+function srgbTexture(canvas) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// หิมะเกาะขอบบน: mesh.userData.grow.value (0–1) = ความหนาที่สะสมแล้ว
+export function snowCapPlane(img, w, h, ratio) {
+  const { canvas, grow, padTop } = snowCapCanvas(img, ratio);
+  const hc = (h * canvas.height) / img.height;
+  const growTex = new THREE.CanvasTexture(grow); // ค่าดิบ ไม่แปลงสี
+  const uGrow = { value: 0 };
+  const mat = new THREE.MeshBasicMaterial({
+    map: srgbTexture(canvas), alphaMap: growTex, transparent: true, depthWrite: false,
+  });
+  // ใช้ alphaMap เป็น "เกณฑ์": พิกเซลจะปรากฏเมื่อ uGrow สะสมถึงค่าของมัน
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGrow = uGrow;
+    shader.fragmentShader = 'uniform float uGrow;\n' + shader.fragmentShader.replace(
+      '#include <alphamap_fragment>',
+      'float thr = texture2D( alphaMap, vAlphaMapUv ).g; diffuseColor.a *= smoothstep( thr - 0.05, thr, uGrow );'
+    );
+  };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, hc), mat);
+  mesh.position.y = h / 2 + (h * padTop) / img.height - hc / 2;
+  mesh.renderOrder = 3;
+  mesh.userData.grow = uGrow;
+  return mesh;
+}
+
 /** หิมะตกด้านหน้าบอร์ด (พิกัดของบอร์ด: กว้าง 1 หน่วย) */
 export function makeSnowfall(aspect) {
   const c = document.createElement('canvas');

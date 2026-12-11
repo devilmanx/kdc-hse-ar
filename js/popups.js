@@ -1,6 +1,6 @@
 // ภาพจากบอร์ดที่ลอยออกมาเป็นแผ่นอะคริลิกหนา + เงา + แสงกวาด + ประกาย
 import * as THREE from 'three';
-import { snowCapCanvas, makeSnowfall } from './snow.js';
+import { snowCapPlane, makeSnowfall } from './snow.js';
 import { makeCredit } from './credit.js';
 
 const THICKNESS = 0.006;
@@ -46,30 +46,6 @@ function silhouetteTexture(img) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
   return canvasTexture(c);
-}
-
-// หิมะเกาะขอบบน: mesh.userData.grow.value (0–1) = ความหนาที่สะสมแล้ว
-function snowCapPlane(img, w, h, ratio) {
-  const { canvas, grow, padTop } = snowCapCanvas(img, ratio);
-  const hc = (h * canvas.height) / img.height;
-  const growTex = new THREE.CanvasTexture(grow); // ค่าดิบ ไม่แปลงสี
-  const uGrow = { value: 0 };
-  const mat = new THREE.MeshBasicMaterial({
-    map: canvasTexture(canvas), alphaMap: growTex, transparent: true, depthWrite: false,
-  });
-  // ใช้ alphaMap เป็น "เกณฑ์": พิกเซลจะปรากฏเมื่อ uGrow สะสมถึงค่าของมัน
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uGrow = uGrow;
-    shader.fragmentShader = 'uniform float uGrow;\n' + shader.fragmentShader.replace(
-      '#include <alphamap_fragment>',
-      'float thr = texture2D( alphaMap, vAlphaMapUv ).g; diffuseColor.a *= smoothstep( thr - 0.05, thr, uGrow );'
-    );
-  };
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, hc), mat);
-  mesh.position.y = h / 2 + (h * padTop) / img.height - hc / 2;
-  mesh.renderOrder = 3;
-  mesh.userData.grow = uGrow;
-  return mesh;
 }
 
 // ความหนาหิมะตามเวลาที่ส่องบอร์ดสะสม: โรยบางๆ เร็วๆ ก่อน แล้วค่อยๆ หนาจนเต็มใน ~30 วินาที
@@ -236,7 +212,7 @@ export async function buildScene(root, popupDefs, aspect) {
       sweep.material.uniforms.uA.value = since < 0 ? 0 : since < 1.1 ? 1 : 0.25 + 0.15 * Math.sin(t * 2);
       sparkles.material.opacity = since < 0 ? 0 : clamp01((since - 0.8) / 1) * 0.9;
       sparkles.userData.update(t);
-      credit.userData.update(since, t);
+      credit.userData.update(since, t, snowDepth(snowTime - 1.5));
       snowfall.userData.update(t, since < 0 ? 0 : clamp01((since - 0.3) / 1.5) * 0.95);
       boardCap.visible = since >= 0;
       boardCap.userData.grow.value = snowDepth(snowTime);
