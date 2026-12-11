@@ -1,6 +1,7 @@
 // ภาพจากบอร์ดที่ลอยออกมาเป็นแผ่นอะคริลิกหนา + เงา + แสงกวาด + ประกาย
 import * as THREE from 'three';
 import { snowCapCanvas, makeSnowfall } from './snow.js';
+import { makeCredit } from './credit.js';
 
 const THICKNESS = 0.006;
 const LAYERS = 10;
@@ -212,7 +213,8 @@ export async function buildScene(root, popupDefs, aspect) {
   const snowfall = makeSnowfall(aspect);
   const boardCap = snowCapPlane(await loadImage('assets/board_mask.png'), 1, aspect, 0.016);
   boardCap.position.z = 0.0012;
-  root.add(sweep, sparkles, snowfall, boardCap);
+  const credit = await makeCredit(aspect);
+  root.add(sweep, sparkles, snowfall, boardCap, credit);
 
   let shownAt = null;
   let snowTime = 0; // วินาทีที่หิมะตกสะสม (ไม่รีเซ็ตเมื่อหลุดการส่อง)
@@ -234,6 +236,7 @@ export async function buildScene(root, popupDefs, aspect) {
       sweep.material.uniforms.uA.value = since < 0 ? 0 : since < 1.1 ? 1 : 0.25 + 0.15 * Math.sin(t * 2);
       sparkles.material.opacity = since < 0 ? 0 : clamp01((since - 0.8) / 1) * 0.9;
       sparkles.userData.update(t);
+      credit.userData.update(since, t);
       snowfall.userData.update(t, since < 0 ? 0 : clamp01((since - 0.3) / 1.5) * 0.95);
       boardCap.visible = since >= 0;
       boardCap.userData.grow.value = snowDepth(snowTime);
