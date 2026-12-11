@@ -120,6 +120,7 @@ export function sfxSparkle() {
 // ---------- เพลงพื้นหลัง lo-fi (แต่งขึ้นเอง) ----------
 // โครง: intro → [groove → lift → break] วนไปเรื่อยๆ ท่อนละ 8 ห้อง
 const BEAT = 60 / 72; // 72 BPM
+const MUSIC_VOL = 0.45; // ความดังรวมของเพลง (ให้เป็นเสียงพื้นหลัง เบากว่าเสียงเอฟเฟกต์ชัดเจน)
 const BAR = 4 * BEAT;
 const SWING = 0.09; // เลื่อนโน้ตจังหวะยก (x.5) ให้สวิง
 const midi = (m) => 440 * 2 ** ((m - 69) / 12);
@@ -294,7 +295,7 @@ function scheduleBar(i, t) {
   if (bar === 0) {
     // เปลี่ยนท่อน: ไล่ความสว่างและระดับเสียงแบบนุ่มนวล
     lofi.frequency.setTargetAtTime(S.cut, t, name === 'break' ? 0.6 : 1.2);
-    musicBus.gain.setTargetAtTime(S.level, t, 1.5);
+    musicBus.gain.setTargetAtTime(S.level * MUSIC_VOL, t, 1.5);
   }
   crackle(t);
 
@@ -341,7 +342,7 @@ export function startMusic() {
   if (!ctx || musicTimer) return;
   buildMusicGraph();
   musicBus.gain.setValueAtTime(0, ctx.currentTime);
-  musicBus.gain.linearRampToValueAtTime(SECTION.intro.level, ctx.currentTime + 5); // ค่อยๆ ดังขึ้น
+  musicBus.gain.linearRampToValueAtTime(SECTION.intro.level * MUSIC_VOL, ctx.currentTime + 5); // ค่อยๆ ดังขึ้น
   let next = ctx.currentTime + 0.2;
   let i = 0;
   const tick = () => {
