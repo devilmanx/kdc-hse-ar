@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { Font } from 'three/addons/loaders/FontLoader.js';
 import { TTFLoader } from 'three/addons/loaders/TTFLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
-import { snowCapPlane } from './snow.js';
 
 // ฟอนต์ K2D (Google Fonts, SIL OFL — ดู assets/fonts/OFL.txt)
 const loadFont = async (url) => new Font(await new TTFLoader().loadAsync(url));
@@ -24,9 +23,13 @@ function textMesh(font, text, size, depth, front, side) {
   return mesh;
 }
 
-// หิมะเกาะบนตัวอักษร: วาดรูปทรงตัวอักษรจากฟอนต์เดียวกันลง canvas แล้วสร้างหิมะตามขอบบน
-const PX = 6000; // พิกเซลต่อหน่วย
-function textSnowCap(font, text, size, depth, ratio) {
+// หิมะเกาะบนตัวอักษร: ก้อนหิมะ 3D (ทรงรี) วางเรียงตามขอบบนของตัวอักษร คลุมเต็มความหนา
+// หาขอบบนโดยวาดรูปทรงตัวอักษรจากฟอนต์เดียวกันลง canvas แล้วอ่านพิกเซลบนสุดของแต่ละคอลัมน์
+const PX = 3000; // พิกเซลต่อหน่วย
+const snowMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.85, emissive: '#C9DDF2', emissiveIntensity: 0.25 });
+const lumpGeo = new THREE.SphereGeometry(1, 14, 10);
+
+function textSnowLumps(font, text, size, depth) {
   const shapes = font.generateShapes(text, size);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   const outlines = shapes.map((sh) => {
@@ -34,33 +37,59 @@ function textSnowCap(font, text, size, depth, ratio) {
     pts.forEach((p) => { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); });
     return [pts, ...sh.holes.map((h) => h.getPoints(12))];
   });
-  const m = size * 0.05; // เผื่อขอบมน (bevel) ของตัวอักษร 3D
-  minX -= m; minY -= m; maxX += m; maxY += m;
   const c = document.createElement('canvas');
-  c.width = Math.ceil((maxX - minX) * PX);
-  c.height = Math.ceil((maxY - minY) * PX);
-  const ctx = c.getContext('2d');
+  const W = Math.ceil((maxX - minX) * PX), H = Math.ceil((maxY - minY) * PX);
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.setTransform(PX, 0, 0, -PX, -minX * PX, maxY * PX);
-  ctx.lineWidth = m * 2;
-  ctx.lineJoin = 'round';
   ctx.beginPath();
   for (const rings of outlines) for (const pts of rings) {
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     ctx.closePath();
   }
   ctx.fill('evenodd');
-  ctx.stroke();
-  const cap = snowCapPlane(c, maxX - minX, maxY - minY, ratio);
-  const holder = new THREE.Group();
-  holder.position.set((minX + maxX) / 2, (minY + maxY) / 2, 0);
-  // ซ้อนหิมะ 3 ชั้นตามความหนาตัวอักษร (หน้า กลาง หลัง) ให้ดูเหมือนหิมะคลุมด้านบนของตัวอักษร 3D
-  // clone ใช้ material ร่วมกัน จึงสะสมพร้อมกันทุกชั้น
-  for (const z of [depth * 1.35 + 0.001, depth * 0.5, -depth * 0.35 - 0.001]) {
-    const layer = cap.clone();
-    layer.position.z = z;
-    holder.add(layer);
+  const alpha = ctx.getImageData(0, 0, W, H).data;
+  const top = new Int32Array(W).fill(-1);
+  for (let x = 0; x < W; x++) {
+    for (let y = 0; y < H; y++) if (alpha[(y * W + x) * 4 + 3] > 128) { top[x] = y; break; }
   }
-  return { holder, grow: cap.userData.grow };
+
+  // วางก้อนหิมะตามขอบบนที่ค่อนข้างราบ
+  const lumps = [];
+  const rx0 = size * 0.11, ry0 = size * 0.095;
+  const step = Math.max(2, Math.round(rx0 * 0.75 * PX));
+  const bevel = size * 0.045;
+  for (let x = 0; x < W; x += step) {
+    const a = top[Math.max(0, x - step)], b = top[x], d = top[Math.min(W - 1, x + step)];
+    if (b < 0 || a < 0 || d < 0) continue;
+    if (Math.abs(a - d) / (2 * step) > 0.9) continue; // ชันเกินไป หิมะไม่เกาะ
+    const ux = minX + x / PX, uy = maxY - b / PX + bevel * 0.5 + ry0 * 0.3;
+    for (let k = 0; k < 2; k++) {
+      lumps.push({
+        x: ux + (Math.random() - 0.5) * rx0 * 0.6,
+        y: uy + (k ? ry0 * 0.45 : 0),
+        z: depth * 0.5 + (k ? (Math.random() - 0.5) * depth * 0.6 : 0),
+        rx: rx0 * (k ? 0.55 : 0.85 + Math.random() * 0.35),
+        ry: ry0 * (k ? 0.6 : 0.75 + Math.random() * 0.5),
+        rz: k ? depth * 0.55 : depth * 0.95,
+        thr: k ? 0.35 + Math.random() * 0.5 : Math.random() * 0.35, // ก้อนบนโผล่ทีหลัง
+      });
+    }
+  }
+  const mesh = new THREE.InstancedMesh(lumpGeo, snowMat, lumps.length);
+  mesh.frustumCulled = false; // ขอบเขตของ instance ไม่ได้คำนวณจาก geometry ทรงกลมหน่วย
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), sc = new THREE.Vector3();
+  const setGrow = (g) => {
+    lumps.forEach((l, i) => {
+      const s = Math.min(Math.max((g - l.thr) / 0.4, 0), 1);
+      pos.set(l.x, l.y - l.ry * (1 - s) * 0.8, l.z);
+      sc.set(l.rx * (0.5 + 0.5 * s), Math.max(l.ry * s, 1e-5), l.rz * (0.6 + 0.4 * s));
+      mesh.setMatrixAt(i, m.compose(pos, q, sc));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  setGrow(0);
+  return { mesh, setGrow };
 }
 
 export async function makeCredit(aspect) {
@@ -71,11 +100,11 @@ export async function makeCredit(aspect) {
   const small = textMesh(fontSmall, 'Presented by', 0.026, 0.007, '#FFFFFF', '#B9C8BF');
   const big = textMesh(fontBig, 'IT-KDC', 0.075, 0.02, IT_BLUE, '#0D3A8F');
   const caps = [
-    textSnowCap(fontSmall, 'Presented by', 0.026, 0.007, 0.014),
-    textSnowCap(fontBig, 'IT-KDC', 0.075, 0.02, 0.022),
+    textSnowLumps(fontSmall, 'Presented by', 0.026, 0.007),
+    textSnowLumps(fontBig, 'IT-KDC', 0.075, 0.02),
   ];
-  small.add(caps[0].holder);
-  big.add(caps[1].holder);
+  small.add(caps[0].mesh);
+  big.add(caps[1].mesh);
   const gap = 0.02;
   const total = small.userData.width + gap + big.userData.width;
   small.position.x = -total / 2;
@@ -99,8 +128,10 @@ export async function makeCredit(aspect) {
   group.position.set(0, -aspect / 2 - 0.085, 0);
   group.rotation.x = -0.25; // เอนหาผู้ชมเล็กน้อย
 
+  let lastDepth = 0;
   group.userData.update = (since, t, snowDepth = 0) => {
-    caps.forEach((c) => (c.grow.value = snowDepth));
+    if (snowDepth !== lastDepth) caps.forEach((c) => c.setGrow(snowDepth));
+    lastDepth = snowDepth;
     const k = since < 0 ? 0 : Math.min(Math.max((since - 1.6) / 0.8, 0), 1);
     const e = 1 + 2.70158 * Math.pow(k - 1, 3) + 1.70158 * Math.pow(k - 1, 2); // easeOutBack
     lift.visible = k > 0;
