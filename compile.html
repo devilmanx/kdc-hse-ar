@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Compile AR target</title>
+<style>body{font-family:sans-serif;padding:24px}</style>
+</head>
+<body>
+<h1>Compile assets/target.jpg → targets.mind</h1>
+<p>ใช้ตอนเปลี่ยนภาพบอร์ดเท่านั้น (เปิดผ่าน <code>python tools/dev_server.py</code>)</p>
+<button id="go">Compile</button>
+<p id="status"></p>
+<script type="module">
+import { Compiler } from 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js';
+const status = document.getElementById('status');
+async function compile() {
+  const img = new Image();
+  img.src = 'assets/target.jpg';
+  await img.decode();
+  const compiler = new Compiler();
+  await compiler.compileImageTargets([img], p => status.textContent = `กำลัง compile ${p.toFixed(0)}%`);
+  const data = await compiler.exportData();
+  const res = await fetch('/save-mind', { method: 'POST', body: data });
+  status.textContent = res.ok ? `เสร็จ: ${await res.text()} → assets/targets.mind` : 'บันทึกไม่สำเร็จ';
+  window.compileDone = res.ok;
+}
+document.getElementById('go').onclick = () => compile().catch(e => status.textContent = 'Error: ' + e);
+</script>
+</body>
+</html>
