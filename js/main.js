@@ -75,8 +75,9 @@ async function startAR() {
     uiLoading: 'no',
     uiScanning: 'no',
     uiError: 'yes',
-    // ลดอาการสั่น แต่ยังตามการขยับกล้องทัน (ค่าเดิม 0.0001/0.01 หน่วงมากจนภาพเหลื่อมจากบอร์ด)
-    filterMinCF: 0.001,
+    // One-Euro filter: filterMinCF ต่ำ = นิ่งตอนถือค้าง, filterBeta = ตามทันตอนขยับ
+    // (เคยตั้ง filterBeta 0.01 แล้วหน่วงจนภาพเหลื่อมจากบอร์ด)
+    filterMinCF: 0.0001,
     filterBeta: 50,
   });
   const { renderer, scene, camera } = mindar;
