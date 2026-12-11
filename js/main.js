@@ -75,8 +75,9 @@ async function startAR() {
     uiLoading: 'no',
     uiScanning: 'no',
     uiError: 'yes',
-    filterMinCF: 0.0001, // ลดอาการสั่นของภาพ
-    filterBeta: 0.01,
+    // ลดอาการสั่น แต่ยังตามการขยับกล้องทัน (ค่าเดิม 0.0001/0.01 หน่วงมากจนภาพเหลื่อมจากบอร์ด)
+    filterMinCF: 0.001,
+    filterBeta: 50,
   });
   const { renderer, scene, camera } = mindar;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));

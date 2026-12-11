@@ -186,6 +186,7 @@ function makeSparkles(aspect, count = 90) {
   points.frustumCulled = false;
   points.renderOrder = 4;
   points.userData.update = (t) => {
+    mat.size = 0.012 * points.matrixWorld.getMaxScaleOnAxis(); // ดูเหตุผลใน snow.js
     for (let i = 0; i < count; i++) {
       const s = seeds[i];
       const k = (t * s.v * 3 + s.s) % 1; // 0..1 วนซ้ำ

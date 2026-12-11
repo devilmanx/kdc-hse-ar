@@ -145,12 +145,15 @@ export function makeSnowfall(aspect) {
     pts.frustumCulled = false;
     pts.renderOrder = 5;
     group.add(pts);
-    return { pos, seeds, geo, mat };
+    return { pos, seeds, geo, mat, size: L.size };
   });
 
   group.userData.update = (t, opacity) => {
+    // ขนาดจุดของ three.js ไม่คูณสเกลของ group: MindAR ใช้หน่วยใหญ่มาก ต้องคูณเอง ไม่งั้นเกล็ดเล็กจนมองไม่เห็น
+    const worldScale = group.matrixWorld.getMaxScaleOnAxis();
     for (const s of sets) {
       s.mat.opacity = opacity;
+      s.mat.size = s.size * worldScale;
       s.seeds.forEach((f, i) => {
         const k = (f.y + t * f.v / span) % 1; // 0 = บนสุด, 1 = ล่างสุด
         s.pos[i * 3] = f.x + Math.sin(t * 0.8 + f.w) * 0.02;
