@@ -189,6 +189,37 @@
     overflow: hidden; cursor: pointer; opacity: .55; transition: transform .4s cubic-bezier(.2,1.4,.4,1), opacity .3s, border-color .3s, box-shadow .3s; }
   .dyk-thumbs button img { width: 100%; height: 100%; display: block; }
   .dyk-thumbs button.on { opacity: 1; transform: scale(1.25); border-color: #fff; box-shadow: 0 0 14px var(--c); }
+  /* ---------- ปุ่มถ่ายรูป / เสียง ---------- */
+  #hud.hide { display: none; }
+  #mute { position: fixed; z-index: 5; top: calc(14px + env(safe-area-inset-top, 0px)); right: 16px; width: 44px; height: 44px;
+    border-radius: 50%; border: 1px solid rgba(255,255,255,.22); background: rgba(10,30,20,.5); color: #fff; font-size: 19px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); cursor: pointer; }
+  #shutter { position: fixed; z-index: 5; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%);
+    width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; padding: 5px; cursor: pointer;
+    background: rgba(255,255,255,.18); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); transition: transform .15s; }
+  #shutter::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, #E9F2EC 60%, #C9D8CF); }
+  #shutter::after { content: "📸"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 26px; }
+  #shutter:active { transform: translateX(-50%) scale(.9); }
+  #toast { bottom: calc(112px + var(--safe-b)); }
+  #flash { position: fixed; inset: 0; z-index: 30; background: #fff; opacity: 0; pointer-events: none; }
+  #flash.go { animation: flash .55s ease-out; }
+  @keyframes flash { 0% { opacity: .95; } 100% { opacity: 0; } }
+
+  #photo { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 22px; padding: 24px 20px calc(24px + var(--safe-b)); background: rgba(6,16,11,.82);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); opacity: 0; transition: opacity .35s; }
+  #photo.hide { display: none; }
+  #photo.open { opacity: 1; }
+  #photo-img { max-width: 100%; max-height: 68vh; border-radius: 18px; border: 6px solid #fff;
+    box-shadow: 0 20px 60px rgba(0,0,0,.55); transform: scale(.82) rotate(-4deg); transition: transform .55s cubic-bezier(.2,1.4,.4,1); }
+  #photo.open #photo-img { transform: scale(1) rotate(-1.5deg); }
+  #photo .row { display: flex; gap: 12px; }
+  #photo .row button { font: 600 16px Kanit, sans-serif; border: 0; border-radius: 999px; padding: 13px 26px; cursor: pointer; }
+  #photo-share { color: #fff; background: linear-gradient(135deg, #2FB36B, #1D7F4B); box-shadow: 0 8px 22px rgba(47,179,107,.45); }
+  #photo-close { color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25) !important; }
+  #photo h3 { margin: 0; font: 600 18px Kanit, sans-serif; color: #fff; }
 </style>
 </head>
 <body>
@@ -235,6 +266,17 @@
     <div class="dyk-nav"><button class="dyk-prev" aria-label="ก่อนหน้า">‹</button><button class="dyk-next" aria-label="ถัดไป">›</button></div>
     <div class="dyk-caption"><span class="cat"></span><div class="title"></div><div class="count"></div></div>
     <div class="dyk-thumbs"></div>
+  </section>
+
+  <div id="hud" class="hide">
+    <button id="mute" aria-label="ปิดเสียง">🔊</button>
+    <button id="shutter" aria-label="ถ่ายรูป"></button>
+  </div>
+  <div id="flash"></div>
+  <section id="photo" class="hide" aria-label="รูปที่ถ่าย">
+    <h3>📸 ถ่ายรูปเรียบร้อย!</h3>
+    <img id="photo-img" alt="รูปที่ถ่าย">
+    <div class="row"><button id="photo-share">แชร์ / บันทึกรูป</button><button id="photo-close">ถ่ายใหม่</button></div>
   </section>
 
   <script>

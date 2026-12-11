@@ -1,6 +1,7 @@
 // ภาพจากบอร์ดที่ลอยออกมาเป็นแผ่นอะคริลิกหนา + เงา + แสงกวาด + ประกาย
 import * as THREE from 'three';
 import { snowCapPlane, makeSnowfall } from './snow.js';
+import { sfxPop, sfxSparkle } from './sound.js';
 import { makeCredit } from './credit.js';
 
 const THICKNESS = 0.006;
@@ -197,8 +198,8 @@ export async function buildScene(root, popupDefs, aspect) {
   let lastT = null;
   return {
     targets: popups.map((p) => p.body),
-    show(t) { shownAt = t; },
-    hide() { shownAt = null; },
+    show(t) { shownAt = t; sfxSparkle(); },
+    hide() { shownAt = null; popups.forEach((p) => (p.popped = false)); },
     tap(def, t) {
       const p = popups.find((q) => q.def === def);
       if (p) p.tapAt = t;
@@ -224,6 +225,7 @@ export async function buildScene(root, popupDefs, aspect) {
         const z = p.def.z * rise + bob;
         p.lift.position.z = z;
         p.lift.visible = k > 0;
+        if (k > 0 && !p.popped) { p.popped = true; sfxPop(p.def.order); }
         p.shadow.material.opacity = 0.42 * clamp01(k * 1.5);
         p.socket.material.opacity = 0.82 * clamp01(k * 2);
         if (p.cap) p.cap.userData.grow.value = snowDepth(snowTime - p.def.order * 0.2);

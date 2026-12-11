@@ -3,6 +3,8 @@ import { CATEGORIES, POPUPS, BOARD_ASPECT } from './content.js';
 import { buildScene } from './popups.js';
 import { PoseStabilizer } from './stabilizer.js';
 import { openDYK, dykIsOpen, preloadDYK } from './dyk.js';
+import { initAudio, startMusic, setMuted, isMuted, sfxChime, sfxShutter } from './sound.js';
+import { composePhoto, showPhoto, closePhoto, sharePhoto, preloadLogo } from './capture.js';
 
 const PREVIEW = new URLSearchParams(location.search).has('preview');
 const $ = (id) => document.getElementById(id);
@@ -44,7 +46,7 @@ function enableTap(renderer, camera, scene3d) {
   let down = null;
   window.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
   window.addEventListener('pointerup', (e) => {
-    if (dykIsOpen() || e.target.closest('#sheet, #start, #toast, #dyk')) return;
+    if (dykIsOpen() || e.target.closest('#sheet, #start, #toast, #dyk, #hud, #photo')) return;
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) return; // ลาก ไม่ใช่แตะ
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -53,6 +55,7 @@ function enableTap(renderer, camera, scene3d) {
     if (hit) {
       const def = hit.object.userData.popup;
       scene3d.tap(def, now());
+      sfxChime();
       if (def.cat === 'dyk') {
         closeSheet();
         $('toast').classList.remove('show');
@@ -64,6 +67,7 @@ function enableTap(renderer, camera, scene3d) {
 
 function onFound(scene3d) {
   preloadDYK();
+  startMusic();
   $('scan').classList.add('hide');
   scene3d.show(now());
   showToast();
@@ -108,6 +112,7 @@ async function startAR() {
     stabilizer.update();
     scene3d.update(now());
     renderer.render(scene, camera);
+    takePending(renderer);
   });
 }
 
@@ -140,17 +145,49 @@ async function startPreview() {
     controls.update();
     scene3d.update(now());
     renderer.render(scene, camera);
+    takePending(renderer);
   });
   setTimeout(() => onFound(scene3d), 400);
 }
 
+// ---------- ถ่ายรูป + ปุ่มเสียง ----------
+// ภาพใน WebGL canvas อ่านได้เฉพาะหลัง render ในเฟรมเดียวกัน จึงตั้งคำขอไว้แล้วถ่ายในลูปวาด
+let pendingShot = null;
+function takePending(renderer) {
+  if (!pendingShot) return;
+  const done = pendingShot;
+  pendingShot = null;
+  composePhoto($('ar'), renderer.domElement).then(done);
+}
+$('shutter').onclick = () => {
+  if (pendingShot) return;
+  closeSheet();
+  $('toast').classList.remove('show');
+  sfxShutter();
+  navigator.vibrate?.(20);
+  const flash = $('flash');
+  flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+  pendingShot = (blob) => blob && setTimeout(() => showPhoto(blob), 350);
+};
+$('photo-share').onclick = sharePhoto;
+$('photo-close').onclick = closePhoto;
+const syncMute = () => {
+  $('mute').textContent = isMuted() ? '🔇' : '🔊';
+  $('mute').setAttribute('aria-label', isMuted() ? 'เปิดเสียง' : 'ปิดเสียง');
+};
+$('mute').onclick = () => { setMuted(!isMuted()); syncMute(); };
+syncMute();
+
 $('start-btn').onclick = async () => {
+  initAudio(); // ต้องเริ่มเสียงจากการแตะของผู้ใช้
+  preloadLogo();
   const btn = $('start-btn');
   btn.disabled = true;
   btn.querySelector('span').textContent = 'กำลังเปิดกล้อง...';
   try {
     await (PREVIEW ? startPreview() : startAR());
     $('start').classList.add('leave');
+    $('hud').classList.remove('hide');
     setTimeout(() => $('start').classList.add('hide'), 600);
   } catch (err) {
     console.error(err);

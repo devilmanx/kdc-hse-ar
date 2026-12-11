@@ -1,3 +1,4 @@
+import { sfxTick, sfxWhoosh } from './sound.js';
 // แกลเลอรี "Did You Know? รู้หรือไม่" — วงล้อ 3D แบบ coverflow
 import { DID_YOU_KNOW as ITEMS } from './content.js';
 
@@ -59,6 +60,7 @@ function layout() {
 }
 
 function go(i) {
+  if ((i + N) % N !== current) sfxTick();
   current = (i + N) % N;
   layout();
   // เล่นแสงวาบบนภาพใหม่ + ข้อความเลื่อนเข้า
@@ -119,6 +121,7 @@ function flyFromOrigin(on) {
 export function openDYK(x, y) {
   if (isOpen) return;
   isOpen = true;
+  sfxWhoosh();
   if (x != null) origin = { x, y };
   root.classList.remove('hide', 'closing');
   root.classList.add('intro');
@@ -137,6 +140,7 @@ export function openDYK(x, y) {
 export function closeDYK() {
   if (!isOpen) return;
   isOpen = false;
+  sfxWhoosh(true);
   root.classList.remove('open');
   root.classList.add('closing');
   const r = stage.getBoundingClientRect();
