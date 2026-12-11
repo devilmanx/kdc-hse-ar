@@ -71,6 +71,13 @@
   @keyframes shine { 40%, 100% { transform: translateX(120%); } }
   #start-btn:disabled { opacity: .75; }
   #start-error { color: #FFB4A8; font-size: 14px; min-height: 1em; position: relative; }
+  @font-face { font-family: K2D; font-weight: 800; src: url(assets/fonts/K2D-ExtraBold.ttf) format('truetype'); font-display: swap; }
+  @font-face { font-family: K2D; font-weight: 600; src: url(assets/fonts/K2D-SemiBold.ttf) format('truetype'); font-display: swap; }
+  .credit { position: absolute; left: 0; right: 0; bottom: calc(22px + var(--safe-b)); display: flex; align-items: baseline;
+    justify-content: center; gap: 8px; font-family: K2D, Kanit, sans-serif; }
+  .credit small { font-size: 13px; font-weight: 600; color: rgba(255,255,255,.6); letter-spacing: .04em; }
+  .credit b { font-size: 22px; font-weight: 800; letter-spacing: .03em; color: #5B9BFF;
+    text-shadow: 0 2px 0 #0D3A8F, 0 0 18px rgba(31,99,216,.55); }
   .tips { display: flex; gap: 18px; font-size: 13px; color: rgba(255,255,255,.6); position: relative; }
   .tips span::before { content: "•"; color: var(--mint); margin-right: 6px; }
 
@@ -239,6 +246,7 @@
     <button id="start-btn"><span>เริ่มประสบการณ์ AR</span></button>
     <div class="tips"><span>เห็นบอร์ดทั้งแผ่น</span><span>แสงสว่างเพียงพอ</span></div>
     <div id="start-error"></div>
+    <div class="credit"><small>Presented by</small><b>IT-KDC</b></div>
   </section>
 
   <div id="scan">
