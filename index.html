@@ -43,6 +43,13 @@
   #start::before { width: 340px; height: 340px; background: #2ECC71; top: -120px; left: -120px; animation: drift 9s ease-in-out infinite alternate; }
   #start::after { width: 300px; height: 300px; background: #F5B041; bottom: -140px; right: -110px; opacity: .3; animation: drift 11s ease-in-out infinite alternate-reverse; }
   @keyframes drift { to { transform: translate(60px, 40px) scale(1.15); } }
+  .flakes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .flakes i { position: absolute; top: -10px; border-radius: 50%; background: #fff; opacity: .85;
+    animation: fall linear infinite; filter: blur(.3px); }
+  @keyframes fall { to { transform: translate(var(--dx), 105vh); } }
+  .xmas { position: relative; font: 500 15px Kanit, sans-serif; color: #FFE7A3; letter-spacing: .08em;
+    text-shadow: 0 0 12px rgba(255,210,120,.6); }
+  .xmas::before, .xmas::after { content: "❄"; margin: 0 10px; color: #fff; opacity: .8; }
   .brand { font: 500 13px Kanit, sans-serif; letter-spacing: .32em; text-transform: uppercase; opacity: .7; position: relative; }
   .hero { position: relative; width: min(78vw, 340px); animation: float 4s ease-in-out infinite; filter: drop-shadow(0 18px 24px rgba(0,0,0,.45)); }
   @keyframes float { 50% { transform: translateY(-10px) rotate(-1deg); } }
@@ -123,8 +130,10 @@
   <div id="ar"></div>
 
   <section id="start">
+    <div class="flakes" id="flakes"></div>
     <div class="brand">KDC · Augmented Reality</div>
     <img class="hero" src="assets/cutouts/hse_logo.png" alt="HSE">
+    <div class="xmas">Merry Christmas &amp; Happy New Year</div>
     <div class="pills">
       <img src="assets/cutouts/health_pill.png" alt="Health">
       <img src="assets/cutouts/safety_pill.png" alt="Safety">
@@ -154,6 +163,17 @@
     <div id="sheet-gallery"></div>
   </section>
 
+  <script>
+    // หิมะตกในหน้าเริ่ม
+    const f = document.getElementById('flakes');
+    for (let i = 0; i < 60; i++) {
+      const el = document.createElement('i');
+      const s = 2 + Math.random() * 5;
+      el.style.cssText = `left:${Math.random() * 100}%;width:${s}px;height:${s}px;opacity:${0.4 + Math.random() * 0.6};` +
+        `--dx:${(Math.random() - 0.5) * 80}px;animation-duration:${6 + Math.random() * 8}s;animation-delay:${-Math.random() * 14}s`;
+      f.appendChild(el);
+    }
+  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

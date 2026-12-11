@@ -1,5 +1,6 @@
 // ภาพจากบอร์ดที่ลอยออกมาเป็นแผ่นอะคริลิกหนา + เงา + แสงกวาด + ประกาย
 import * as THREE from 'three';
+import { snowCapCanvas, makeSnowfall } from './snow.js';
 
 const THICKNESS = 0.006;
 const LAYERS = 10;
@@ -44,6 +45,18 @@ function silhouetteTexture(img) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
   return canvasTexture(c);
+}
+
+function snowCapPlane(img, w, h, ratio) {
+  const { canvas, padTop } = snowCapCanvas(img, ratio);
+  const hc = (h * canvas.height) / img.height;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, hc),
+    new THREE.MeshBasicMaterial({ map: canvasTexture(canvas), transparent: true, opacity: 0, depthWrite: false })
+  );
+  mesh.position.y = h / 2 + (h * padTop) / img.height - hc / 2;
+  mesh.renderOrder = 3;
+  return mesh;
 }
 
 async function makePopup(def, layout) {
@@ -91,11 +104,19 @@ async function makePopup(def, layout) {
   );
   face.renderOrder = 2;
   body.add(face);
+
+  // หิมะเกาะขอบบน
+  let cap = null;
+  if (def.snow !== false) {
+    cap = snowCapPlane(img, w, h, 0.075);
+    cap.position.z += 0.0006;
+    body.add(cap);
+  }
   body.traverse((o) => (o.userData.popup = def));
   lift.add(body);
   pivot.add(lift);
 
-  return { def, pivot, lift, body, shadow, socket, face, tapAt: -10 };
+  return { def, pivot, lift, body, shadow, socket, face, cap, tapAt: -10 };
 }
 
 // แสงกวาดผ่านบอร์ด + กรอบเรืองแสง ตอนเจอบอร์ด
@@ -172,7 +193,10 @@ export async function buildScene(root, popupDefs, aspect) {
   popups.forEach((p) => root.add(p.pivot));
   const sweep = makeSweep(aspect);
   const sparkles = makeSparkles(aspect);
-  root.add(sweep, sparkles);
+  const snowfall = makeSnowfall(aspect);
+  const boardCap = snowCapPlane(await loadImage('assets/board_mask.png'), 1, aspect, 0.016);
+  boardCap.position.z = 0.0012;
+  root.add(sweep, sparkles, snowfall, boardCap);
 
   let shownAt = null;
   return {
@@ -190,6 +214,8 @@ export async function buildScene(root, popupDefs, aspect) {
       sweep.material.uniforms.uA.value = since < 0 ? 0 : since < 1.1 ? 1 : 0.25 + 0.15 * Math.sin(t * 2);
       sparkles.material.opacity = since < 0 ? 0 : clamp01((since - 0.8) / 1) * 0.9;
       sparkles.userData.update(t);
+      snowfall.userData.update(t, since < 0 ? 0 : clamp01((since - 0.3) / 1.5) * 0.95);
+      boardCap.material.opacity = since < 0 ? 0 : clamp01((since - 1.2) / 1.2);
 
       for (const p of popups) {
         const k = since < 0 ? 0 : clamp01((since - 0.45 - p.def.order * 0.13) / 0.7);
@@ -200,6 +226,7 @@ export async function buildScene(root, popupDefs, aspect) {
         p.lift.visible = k > 0;
         p.shadow.material.opacity = 0.42 * clamp01(k * 1.5);
         p.socket.material.opacity = 0.82 * clamp01(k * 2);
+        if (p.cap) p.cap.material.opacity = since < 0 ? 0 : clamp01((since - 1.4 - p.def.order * 0.13) / 0.9);
         p.shadow.position.set(z * 0.18, -z * 0.28, 0.0015);
         p.shadow.scale.setScalar(1 + z * 1.6);
         // แตะ: หมุนรอบตัว 1 รอบ + เด้ง

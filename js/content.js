@@ -56,7 +56,7 @@ export const CATEGORIES = {
 };
 
 // ภาพที่ลอยออกจากบอร์ด (ตัดมาจากบอร์ดด้วย tools/extract_cutouts.py)
-// z = ความสูงที่ลอยจากบอร์ด (หน่วย = ความกว้างบอร์ด), order = ลำดับการเด้งขึ้น
+// z = ความสูงที่ลอยจากบอร์ด (หน่วย = ความกว้างบอร์ด), order = ลำดับการเด้งขึ้น, snow: false = ไม่มีหิมะเกาะ
 export const POPUPS = [
   { name: 'hse_logo', cat: 'overview', z: 0.1, order: 0 },
   { name: 'health_pill', cat: 'health', z: 0.07, order: 1 },
@@ -73,7 +73,7 @@ export const POPUPS = [
   { name: 'icon_recycle', cat: 'environment', z: 0.05, order: 6.3 },
   { name: 'icon_energy', cat: 'environment', z: 0.05, order: 6.6 },
   { name: 'did_you_know', cat: 'overview', z: 0.1, order: 7, anim: 'sway' },
-  { name: 'slogan', cat: 'overview', z: 0.045, order: 8 },
+  { name: 'slogan', cat: 'overview', z: 0.045, order: 8, snow: false },
 ];
 
 export const BOARD_ASPECT = 941 / 1672; // ความสูง / ความกว้าง ของภาพบอร์ด
