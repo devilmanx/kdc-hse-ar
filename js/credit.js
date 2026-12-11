@@ -1,10 +1,12 @@
 // ตัวอักษร 3D "Presented by IT-KDC" ลอยใต้บอร์ด
 import * as THREE from 'three';
-import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import { Font } from 'three/addons/loaders/FontLoader.js';
+import { TTFLoader } from 'three/addons/loaders/TTFLoader.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { snowCapPlane } from './snow.js';
 
-const FONT_URL = 'https://unpkg.com/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json';
+// ฟอนต์ K2D (Google Fonts, SIL OFL — ดู assets/fonts/OFL.txt)
+const loadFont = async (url) => new Font(await new TTFLoader().loadAsync(url));
 const IT_BLUE = '#1F63D8';
 
 function textMesh(font, text, size, depth, front, side) {
@@ -62,23 +64,26 @@ function textSnowCap(font, text, size, depth, ratio) {
 }
 
 export async function makeCredit(aspect) {
-  const font = await new FontLoader().loadAsync(FONT_URL);
-  const small = textMesh(font, 'Presented by', 0.02, 0.006, '#FFFFFF', '#B9C8BF');
-  const big = textMesh(font, 'IT-KDC', 0.046, 0.014, IT_BLUE, '#0D3A8F');
+  const [fontSmall, fontBig] = await Promise.all([
+    loadFont('assets/fonts/K2D-SemiBold.ttf'),
+    loadFont('assets/fonts/K2D-ExtraBold.ttf'),
+  ]);
+  const small = textMesh(fontSmall, 'Presented by', 0.026, 0.007, '#FFFFFF', '#B9C8BF');
+  const big = textMesh(fontBig, 'IT-KDC', 0.075, 0.02, IT_BLUE, '#0D3A8F');
   const caps = [
-    textSnowCap(font, 'Presented by', 0.02, 0.006, 0.018),
-    textSnowCap(font, 'IT-KDC', 0.046, 0.014, 0.032),
+    textSnowCap(fontSmall, 'Presented by', 0.026, 0.007, 0.014),
+    textSnowCap(fontBig, 'IT-KDC', 0.075, 0.02, 0.022),
   ];
   small.add(caps[0].holder);
   big.add(caps[1].holder);
-  const gap = 0.016;
+  const gap = 0.02;
   const total = small.userData.width + gap + big.userData.width;
   small.position.x = -total / 2;
   big.position.x = -total / 2 + small.userData.width + gap;
 
   const text = new THREE.Group();
   text.add(small, big);
-  text.position.y = -0.023; // จัดกลางแนวตั้งของตัวใหญ่
+  text.position.y = -0.037; // จัดกลางแนวตั้งของตัวใหญ่
 
   // แสงเฉพาะตัวอักษร: ไฟหลัก + ไฟวาบที่กวาดผ่านเป็นระยะ
   const hemi = new THREE.HemisphereLight(0xffffff, 0x2b5a3a, 1.5);
@@ -91,7 +96,7 @@ export async function makeCredit(aspect) {
   lift.add(text, glint);
   const group = new THREE.Group();
   group.add(hemi, key, lift);
-  group.position.set(0, -aspect / 2 - 0.065, 0);
+  group.position.set(0, -aspect / 2 - 0.085, 0);
   group.rotation.x = -0.25; // เอนหาผู้ชมเล็กน้อย
 
   group.userData.update = (since, t, snowDepth = 0) => {
