@@ -16,17 +16,24 @@ function watermark(ctx, W, H, dpr) {
   ctx.fillRect(0, H - 90 * dpr, W, 90 * dpr);
   let x = pad;
   if (logo?.complete && logo.naturalWidth) {
-    const h = 30 * dpr, w = (logo.naturalWidth / logo.naturalHeight) * h;
+    const h = 40 * dpr, w = (logo.naturalWidth / logo.naturalHeight) * h;
     ctx.drawImage(logo, x, H - pad - h, w, h);
     x += w + 10 * dpr;
   }
   ctx.fillStyle = '#fff';
   ctx.textBaseline = 'alphabetic';
   ctx.font = `600 ${15 * dpr}px Kanit, sans-serif`;
-  ctx.fillText('KDC · Augmented Reality', x, H - pad - 14 * dpr);
+  ctx.fillText('KDC · Augmented Reality', x, H - pad - 30 * dpr);
   ctx.fillStyle = '#FFE7A3';
   ctx.font = `500 ${12 * dpr}px Kanit, sans-serif`;
-  ctx.fillText('❄ Merry Christmas & Happy New Year ❄', x, H - pad);
+  ctx.fillText('❄ Merry Christmas & Happy New Year ❄', x, H - pad - 15 * dpr);
+  ctx.font = `600 ${12 * dpr}px K2D, Kanit, sans-serif`;
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  ctx.fillText('by ', x, H - pad);
+  const bx = x + ctx.measureText('by ').width;
+  ctx.font = `800 ${14 * dpr}px K2D, Kanit, sans-serif`;
+  ctx.fillStyle = '#5B9BFF';
+  ctx.fillText('IT-KDC', bx, H - pad);
 }
 
 /**
@@ -88,4 +95,7 @@ export async function sharePhoto() {
 export function preloadLogo() {
   logo = new Image();
   logo.src = 'assets/cutouts/hse_logo.png';
+  // ฟอนต์ K2D ต้องโหลดไว้ก่อน (วาดลง canvas ตอนถ่ายทันที รอโหลดไม่ได้)
+  document.fonts?.load('800 14px K2D');
+  document.fonts?.load('600 12px K2D');
 }
