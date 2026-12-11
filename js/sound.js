@@ -52,6 +52,7 @@ function noise(start, dur, { gain = 0.2, freq = 4000, q = 1, type = 'bandpass', 
   }
   const src = ctx.createBufferSource();
   src.buffer = noiseBuf;
+  src.loop = true; // เสียงยาวกว่า buffer (เช่นเสียงไต่ขึ้นท้ายท่อน)
   const f = ctx.createBiquadFilter();
   f.type = type;
   f.frequency.setValueAtTime(freq, start);
@@ -116,86 +117,223 @@ export function sfxSparkle() {
   [2093, 2637, 3136, 4186].forEach((f, k) => bell(f, t + k * 0.05, 0.6, 0.05));
 }
 
-// ---------- เพลงพื้นหลังแบบผ่อนคลาย (แต่งขึ้นเอง): pad นุ่ม + เบส + โน้ตระฆังห่างๆ พร้อมเสียงก้อง ----------
-const BEAT = 60 / 66; // 66 BPM
-const CHORD_BEATS = 4;
+// ---------- เพลงพื้นหลัง lo-fi (แต่งขึ้นเอง) ----------
+// โครง: intro → [groove → lift → break] วนไปเรื่อยๆ ท่อนละ 8 ห้อง
+const BEAT = 60 / 72; // 72 BPM
+const BAR = 4 * BEAT;
+const SWING = 0.09; // เลื่อนโน้ตจังหวะยก (x.5) ให้สวิง
 const midi = (m) => 440 * 2 ** ((m - 69) / 12);
-// [โน้ตของคอร์ด, เบส, เมโลดี้ [จังหวะ, โน้ต]]
-const SONG = [
-  [[53, 57, 60, 64], 41, [[0, 72], [1.5, 76], [3, 77]]], // Fmaj7
-  [[52, 55, 59, 62], 40, [[0.5, 74], [2, 71]]], // Em7
-  [[50, 53, 57, 60], 38, [[0, 69], [1.5, 72], [3, 74]]], // Dm7
-  [[48, 52, 55, 59], 36, [[1, 76], [2.5, 79]]], // Cmaj7
-  [[53, 57, 60, 64], 41, [[0, 81], [1.5, 79], [3, 76]]], // Fmaj7
-  [[52, 55, 59, 62], 40, [[0.5, 74], [2, 76]]], // Em7
-  [[50, 53, 57, 60], 38, [[0, 77], [1.5, 76], [3, 72]]], // Dm7
-  [[55, 60, 62, 65], 43, [[1, 74]]], // Gsus4
-];
+const sw = (b) => (Math.abs((b % 1) - 0.5) < 1e-6 ? b + SWING : b);
 
-let musicBus = null, padIn = null, melodyIn = null, musicTimer = null;
+// คอร์ด: [โน้ต pad/คีย์, เบส]
+const CHORDS = [
+  [[53, 57, 60, 64], 41], // Fmaj7
+  [[52, 55, 59, 62], 40], // Em7
+  [[50, 53, 57, 60], 38], // Dm7
+  [[48, 52, 55, 59], 36], // Cmaj7
+  [[53, 57, 60, 64], 41], // Fmaj7
+  [[52, 55, 59, 62], 40], // Em7
+  [[50, 53, 57, 60], 38], // Dm7
+  [[55, 60, 62, 65], 43], // Gsus4
+];
+// เมโลดี้แต่ละท่อน: 8 ห้อง ห้องละ [[จังหวะ, โน้ต, ความยาว(จังหวะ)]]
+const MEL = {
+  intro: [
+    [[0, 72, 1.5], [1.5, 76, 1.5], [3, 77, 1]], [[0.5, 74, 1.5], [2, 71, 2]],
+    [[0, 69, 1.5], [1.5, 72, 1.5], [3, 74, 1]], [[1, 76, 1.5], [2.5, 79, 1.5]],
+    [[0, 81, 1.5], [1.5, 79, 1.5], [3, 76, 1]], [[0.5, 74, 1.5], [2, 76, 2]],
+    [[0, 77, 1.5], [1.5, 76, 1.5], [3, 72, 1]], [[1, 74, 3]],
+  ],
+  groove: [
+    [[0, 72, 1], [1, 74, 0.5], [1.5, 76, 1.5], [3, 79, 1]],
+    [[0, 77, 0.5], [0.5, 76, 1], [1.5, 74, 1.5], [3.5, 71, 0.5]],
+    [[0, 72, 1], [1, 74, 0.5], [1.5, 77, 1], [2.5, 76, 0.5], [3, 74, 1]],
+    [[0, 76, 2.5], [3, 72, 0.5], [3.5, 74, 0.5]],
+    [[0, 76, 1], [1, 79, 0.5], [1.5, 81, 1.5], [3, 79, 1]],
+    [[0, 79, 0.5], [0.5, 76, 1], [1.5, 74, 1], [2.5, 76, 1.5]],
+    [[0, 77, 1], [1, 76, 0.5], [1.5, 74, 1], [2.5, 72, 1.5]],
+    [[0, 74, 2], [2, 72, 1], [3, 74, 1]],
+  ],
+  lift: [
+    [[0, 81, 1], [1, 84, 1], [2, 79, 1], [3, 76, 1]],
+    [[0, 79, 1.5], [1.5, 76, 0.5], [2, 74, 2]],
+    [[0, 77, 1], [1, 81, 1], [2, 79, 0.5], [2.5, 77, 1.5]],
+    [[0, 76, 1], [1, 79, 1], [2, 84, 2]],
+    [[0, 84, 1], [1, 83, 0.5], [1.5, 81, 1], [2.5, 79, 1.5]],
+    [[0, 79, 1], [1, 76, 1], [2, 74, 1], [3, 71, 1]],
+    [[0, 72, 1], [1, 74, 0.5], [1.5, 77, 1], [2.5, 76, 1], [3.5, 74, 0.5]],
+    [[0, 74, 2], [2, 79, 2]],
+  ],
+};
+MEL.break = MEL.intro;
+// ความสว่างของเสียง (lowpass Hz), ระดับเสียง, มีกลอง/คีย์ไหม
+const SECTION = {
+  intro: { cut: 1600, level: 0.75, drums: false, keys: false, mel: 0.055 },
+  groove: { cut: 3200, level: 0.85, drums: true, keys: true, mel: 0.06 },
+  lift: { cut: 6000, level: 1.0, drums: true, keys: true, mel: 0.065 },
+  break: { cut: 700, level: 0.7, drums: false, keys: true, mel: 0.05 },
+};
+const sectionOf = (block) => (block === 0 ? 'intro' : ['groove', 'lift', 'break'][(block - 1) % 3]);
+
+let musicBus = null, lofi = null, mixIn = null, padIn = null, melodyIn = null, drumIn = null, reverb = null, wow = null;
+let musicTimer = null;
 
 function buildMusicGraph() {
   musicBus = ctx.createGain();
   musicBus.gain.value = 0;
   musicBus.connect(master);
-  // เสียงก้อง: impulse เป็น noise ที่ค่อยๆ จางใน 3 วินาที
+  lofi = ctx.createBiquadFilter(); // ความสว่างรวม ไล่ตามท่อน
+  lofi.type = 'lowpass';
+  lofi.frequency.value = SECTION.intro.cut;
+  lofi.Q.value = 0.7;
+  lofi.connect(musicBus);
+  mixIn = ctx.createGain();
+  mixIn.connect(lofi);
+
   const len = ctx.sampleRate * 3;
   const ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = ir.getChannelData(ch);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2.5;
   }
-  const reverb = ctx.createConvolver();
+  reverb = ctx.createConvolver();
   reverb.buffer = ir;
   const wet = ctx.createGain();
-  wet.gain.value = 0.55;
-  reverb.connect(wet).connect(musicBus);
-  // pad กรองเสียงแหลมออกให้นุ่ม
+  wet.gain.value = 0.5;
+  reverb.connect(wet).connect(mixIn);
+
   padIn = ctx.createBiquadFilter();
   padIn.type = 'lowpass';
-  padIn.frequency.value = 950;
-  padIn.connect(musicBus);
+  padIn.frequency.value = 1000;
+  padIn.connect(mixIn);
   padIn.connect(reverb);
-  // เมโลดี้ + เสียงสะท้อน (echo) ทุก 1.5 จังหวะ
+
   melodyIn = ctx.createGain();
-  melodyIn.connect(musicBus);
+  melodyIn.connect(mixIn);
   melodyIn.connect(reverb);
   const delay = ctx.createDelay(2);
-  delay.delayTime.value = BEAT * 1.5;
+  delay.delayTime.value = BEAT * 0.75;
   const fb = ctx.createGain();
-  fb.gain.value = 0.3;
+  fb.gain.value = 0.28;
   const echoTone = ctx.createBiquadFilter();
   echoTone.type = 'lowpass';
-  echoTone.frequency.value = 2200;
+  echoTone.frequency.value = 2000;
+  const echoOut = ctx.createGain();
+  echoOut.gain.value = 0.5;
   melodyIn.connect(delay).connect(echoTone).connect(fb).connect(delay);
-  echoTone.connect(reverb);
-  echoTone.connect(musicBus);
+  echoTone.connect(echoOut).connect(mixIn);
+
+  drumIn = ctx.createGain();
+  drumIn.connect(mixIn);
+
+  // เสียงสั่นเพี้ยนแบบเทปเก่า: LFO ช้าๆ ต่อเข้า detune ของโน้ต
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 0.35;
+  wow = ctx.createGain();
+  wow.gain.value = 7; // cent
+  lfo.connect(wow);
+  lfo.start();
 }
 
-function padNote(freq, start, dur) {
+// โน้ตดนตรี (มี wow): เสียงหลัก + ฮาร์มอนิก
+function note(freq, t, dur, gain, to, { type = 'sine', attack = 0.01, release = 0.5, harm = 0 } = {}) {
+  const parts = [[1, gain, type]];
+  if (harm) parts.push([2, gain * harm, 'sine']);
+  for (const [mul, g0, ty] of parts) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = ty;
+    o.frequency.value = freq * mul;
+    wow.connect(o.detune);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(g0, t + attack);
+    g.gain.setTargetAtTime(g0 * 0.35, t + attack, dur * 0.45); // ค่อยๆ จางแบบคีย์บอร์ด
+    g.gain.setTargetAtTime(0, t + dur, release / 3);
+    o.connect(g).connect(to);
+    o.start(t);
+    o.stop(t + dur + release + 0.1);
+  }
+}
+
+function padNote(freq, t, dur, gain = 0.014) {
   for (const det of [-7, 7]) {
     const o = ctx.createOscillator();
     const g = ctx.createGain();
     o.type = 'triangle';
     o.frequency.value = freq;
     o.detune.value = det;
-    g.gain.setValueAtTime(0, start);
-    g.gain.linearRampToValueAtTime(0.016, start + 1.4);
-    g.gain.setValueAtTime(0.016, start + dur);
-    g.gain.linearRampToValueAtTime(0, start + dur + 1.6);
+    wow.connect(o.detune);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 1.2);
+    g.gain.setValueAtTime(gain, t + dur);
+    g.gain.linearRampToValueAtTime(0, t + dur + 1.4);
     o.connect(g).connect(padIn);
-    o.start(start);
-    o.stop(start + dur + 1.7);
+    o.start(t);
+    o.stop(t + dur + 1.5);
   }
 }
 
-function scheduleChord([notes, bass, melody], t) {
-  const dur = CHORD_BEATS * BEAT;
-  notes.forEach((n) => padNote(midi(n), t, dur));
-  tone(midi(bass), t, dur + 0.8, { gain: 0.07, attack: 0.25, to: padIn });
-  for (const [b, n] of melody) {
-    tone(midi(n), t + b * BEAT, 2.8, { gain: 0.06, attack: 0.008, to: melodyIn });
-    tone(midi(n) * 2, t + b * BEAT, 1.1, { gain: 0.012, attack: 0.008, to: melodyIn });
+// กลอง lo-fi เบาๆ
+function kick(t, g = 0.32) { tone(115, t, 0.32, { gain: g, glide: 42, attack: 0.004, to: drumIn }); }
+function snare(t, g = 0.09) {
+  noise(t, 0.2, { gain: g, freq: 1700, q: 0.6, to: drumIn });
+  tone(185, t, 0.1, { gain: g * 0.5, type: 'triangle', to: drumIn });
+}
+function hat(t, g = 0.025) { noise(t, 0.04, { gain: g, freq: 8000, type: 'highpass', q: 0.5, to: drumIn }); }
+function crackle(t) {
+  for (let k = 0; k < 7; k++) noise(t + Math.random() * BAR, 0.03, { gain: 0.006 + Math.random() * 0.02, freq: 3500, type: 'highpass', to: mixIn });
+}
+
+function scheduleBar(i, t) {
+  const block = Math.floor(i / 8), bar = i % 8;
+  const name = sectionOf(block);
+  const S = SECTION[name];
+  const next = sectionOf(block + 1);
+  const [notes, bass] = CHORDS[bar];
+
+  if (bar === 0) {
+    // เปลี่ยนท่อน: ไล่ความสว่างและระดับเสียงแบบนุ่มนวล
+    lofi.frequency.setTargetAtTime(S.cut, t, name === 'break' ? 0.6 : 1.2);
+    musicBus.gain.setTargetAtTime(S.level, t, 1.5);
+  }
+  crackle(t);
+
+  // pad
+  notes.forEach((n) => padNote(midi(n), t, BAR, name === 'lift' ? 0.011 : 0.014));
+
+  // เปียโนไฟฟ้าตีคอร์ด (จังหวะ 0 และ 2.5 แบบสวิง)
+  if (S.keys) {
+    const kg = name === 'break' ? 0.018 : 0.026;
+    for (const [b, d] of [[0, 1.4], [sw(2.5), 1.2]]) {
+      notes.forEach((n) => note(midi(n + 12), t + b * BEAT, d * BEAT, kg, padIn, { harm: 0.25, release: 0.6 }));
+    }
+  }
+
+  // เบส
+  if (S.drums) {
+    note(midi(bass), t, 1.4 * BEAT, 0.11, padIn, { attack: 0.02, release: 0.3 });
+    note(midi(bass), t + sw(2.5) * BEAT, 1.2 * BEAT, 0.09, padIn, { attack: 0.02, release: 0.3 });
+    note(midi(bass + 7), t + 3.5 * BEAT + SWING * BEAT, 0.4 * BEAT, 0.06, padIn, { attack: 0.02, release: 0.2 });
+  } else {
+    note(midi(bass), t, BAR, 0.08, padIn, { attack: 0.3, release: 1 });
+  }
+
+  // กลอง
+  if (S.drums) {
+    kick(t);
+    kick(t + sw(2.5) * BEAT, 0.26);
+    snare(t + BEAT);
+    snare(t + 3 * BEAT);
+    for (let b = 0; b < 4; b += 0.5) hat(t + sw(b) * BEAT, b % 1 ? 0.018 : 0.03);
+    if (bar === 7 && next !== 'break') [3.25, 3.5, 3.75].forEach((b, k) => snare(t + b * BEAT, 0.04 + k * 0.02)); // กลองส่ง
+  }
+  // ท้ายท่อน break: เสียงไต่ขึ้นก่อนกลองกลับมา
+  if (name === 'break' && bar === 7) noise(t, BAR, { gain: 0.035, freq: 300, sweepTo: 5000, q: 1.2, to: mixIn });
+
+  // เมโลดี้ (ท่อน break เล่นสูงขึ้นหนึ่งคู่แปด เบาๆ)
+  const up = name === 'break' ? 12 : 0;
+  for (const [b, n, d] of MEL[name][bar]) {
+    note(midi(n + up), t + sw(b) * BEAT, d * BEAT, S.mel, melodyIn, { type: 'triangle', harm: 0.15, release: 0.8, attack: 0.008 });
   }
 }
 
@@ -203,13 +341,13 @@ export function startMusic() {
   if (!ctx || musicTimer) return;
   buildMusicGraph();
   musicBus.gain.setValueAtTime(0, ctx.currentTime);
-  musicBus.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 5); // ค่อยๆ ดังขึ้น
+  musicBus.gain.linearRampToValueAtTime(SECTION.intro.level, ctx.currentTime + 5); // ค่อยๆ ดังขึ้น
   let next = ctx.currentTime + 0.2;
   let i = 0;
   const tick = () => {
     while (next < ctx.currentTime + 1.5) {
-      scheduleChord(SONG[i % SONG.length], next);
-      next += CHORD_BEATS * BEAT;
+      scheduleBar(i, next);
+      next += BAR;
       i++;
     }
   };
