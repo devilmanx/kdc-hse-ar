@@ -95,12 +95,13 @@ async function startAR() {
 // ---------- พรีวิวบนคอม (index.html?preview) ไม่ใช้กล้อง ----------
 async function startPreview() {
   const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // canvas โปร่งใสเหมือนโหมดกล้อง (MindAR วาดทับวิดีโอ) พื้นหลังเป็นสีของ #ar
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(devicePixelRatio);
+  $('ar').style.background = '#1d2421';
   renderer.setSize(innerWidth, innerHeight);
   $('ar').appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#1d2421');
   const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.01, 10);
   camera.position.set(0.45, -0.1, 1.0);
   const controls = new OrbitControls(camera, renderer.domElement);

@@ -103,7 +103,6 @@ function makeSweep(aspect) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
     uniforms: { uT: { value: -1 }, uA: { value: 0 }, uAspect: { value: aspect } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `
@@ -115,7 +114,8 @@ function makeSweep(aspect) {
         float ey = min(vUv.y, 1.0 - vUv.y) * uAspect;
         float edge = exp(-min(ex, ey) * 160.0);
         vec3 col = mix(vec3(0.55, 1.0, 0.7), vec3(1.0), band);
-        gl_FragColor = vec4(col * (band * 0.65 + edge * 0.9) * uA, 1.0);
+        // alpha ต้องเท่ากับความสว่าง: ในโหมดกล้อง canvas โปร่งใสทับวิดีโอ ถ้า alpha = 1 จะบังภาพกล้องเป็นสีดำ
+        gl_FragColor = vec4(col, clamp((band * 0.65 + edge * 0.9) * uA, 0.0, 1.0));
       }`,
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, aspect), mat);
