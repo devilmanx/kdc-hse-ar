@@ -55,6 +55,16 @@ export const CATEGORIES = {
   },
 };
 
+// แตะ Did You Know บนบอร์ด -> แกลเลอรีรู้หรือไม่ (ภาพใน assets/dyk สร้างจาก image/5–10.png)
+export const DID_YOU_KNOW = [
+  { img: '5', cat: 'Health', title: '20-20-20 พักสายตา', color: '#2D8FD5' },
+  { img: '6', cat: 'Safety', title: 'PPE ไม่ใช่ด่านแรก!', color: '#F07C1B' },
+  { img: '7', cat: 'Health', title: 'นั่งนานเกิน 1 ชั่วโมง?', color: '#E8508E' },
+  { img: '8', cat: 'Safety', title: 'ยกของให้ถูกท่า ลดเสี่ยงบาดเจ็บ', color: '#8A4FD0' },
+  { img: '9', cat: 'Environment', title: 'ปิดไฟ 1 ดวง ก็ช่วยโลกได้', color: '#1FA3A8' },
+  { img: '10', cat: 'Environment', title: 'แยกขยะให้ถูกประเภท', color: '#5BB02E' },
+];
+
 // ภาพที่ลอยออกจากบอร์ด (ตัดมาจากบอร์ดด้วย tools/extract_cutouts.py)
 // z = ความสูงที่ลอยจากบอร์ด (หน่วย = ความกว้างบอร์ด), order = ลำดับการเด้งขึ้น, snow: false = ไม่มีหิมะเกาะ
 export const POPUPS = [
@@ -72,7 +82,7 @@ export const POPUPS = [
   { name: 'icon_water', cat: 'environment', z: 0.05, order: 6 },
   { name: 'icon_recycle', cat: 'environment', z: 0.05, order: 6.3 },
   { name: 'icon_energy', cat: 'environment', z: 0.05, order: 6.6 },
-  { name: 'did_you_know', cat: 'overview', z: 0.1, order: 7, anim: 'sway' },
+  { name: 'did_you_know', cat: 'dyk', z: 0.1, order: 7, anim: 'sway' },
   { name: 'slogan', cat: 'overview', z: 0.045, order: 8, snow: false },
 ];
 

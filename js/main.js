@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CATEGORIES, POPUPS, BOARD_ASPECT } from './content.js';
 import { buildScene } from './popups.js';
 import { PoseStabilizer } from './stabilizer.js';
+import { openDYK, dykIsOpen, preloadDYK } from './dyk.js';
 
 const PREVIEW = new URLSearchParams(location.search).has('preview');
 const $ = (id) => document.getElementById(id);
@@ -43,20 +44,26 @@ function enableTap(renderer, camera, scene3d) {
   let down = null;
   window.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
   window.addEventListener('pointerup', (e) => {
-    if (e.target.closest('#sheet, #start, #toast')) return;
+    if (dykIsOpen() || e.target.closest('#sheet, #start, #toast, #dyk')) return;
     if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) return; // ลาก ไม่ใช่แตะ
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(scene3d.targets, true).find((h) => h.object.userData.popup && h.object.visible);
     if (hit) {
-      scene3d.tap(hit.object.userData.popup, now());
-      openSheet(hit.object.userData.popup.cat);
+      const def = hit.object.userData.popup;
+      scene3d.tap(def, now());
+      if (def.cat === 'dyk') {
+        closeSheet();
+        $('toast').classList.remove('show');
+        setTimeout(() => openDYK(e.clientX, e.clientY), 250); // ให้เห็นสติกเกอร์หมุนก่อนแล้วค่อยเปิด
+      } else openSheet(def.cat);
     } else closeSheet();
   });
 }
 
 function onFound(scene3d) {
+  preloadDYK();
   $('scan').classList.add('hide');
   scene3d.show(now());
   showToast();
