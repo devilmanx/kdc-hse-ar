@@ -10,6 +10,7 @@ function smoothNoise() {
 /**
  * วาดหิมะที่เกาะตามขอบบนของรูปทรง (หาจาก alpha ของภาพ)
  * คืน canvas ขนาด (กว้างเท่าภาพ, สูง = ภาพ + padTop) ที่ส่วนบนเผื่อไว้ให้หิมะพูนเกินขอบภาพ
+ * และ grow = แผนที่การสะสม: ค่าเทาของแต่ละพิกเซล = ความหนาหิมะ (0–1) ที่ต้องสะสมถึงก่อนพิกเซลนั้นจะปรากฏ
  */
 export function snowCapCanvas(img, thicknessRatio = 0.04) {
   const W = img.width, H = img.height;
@@ -45,25 +46,25 @@ export function snowCapCanvas(img, thicknessRatio = 0.04) {
     if (ok) { if (!cur) segments.push((cur = [])); cur.push(x); } else cur = null;
   }
 
-  const drawBand = (color, dy, shrink) => {
-    ctx.fillStyle = color;
+  const drawBand = (color, dy, shrink, bottom = 0.3, g = ctx) => {
+    g.fillStyle = color;
     for (const seg of segments) {
       if (seg.length < 4) continue;
       const n = seg.length;
-      ctx.beginPath();
+      g.beginPath();
       seg.forEach((x, i) => {
         const taper = Math.min(1, i / 6, (n - 1 - i) / 6); // ปลายเรียวลง
         const up = th * (0.55 + 0.6 * noise(x * scale)) * taper * shrink;
         const yy = top[x] + padTop - up + dy;
-        i ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy);
+        i ? g.lineTo(x, yy) : g.moveTo(x, yy);
       });
       for (let i = n - 1; i >= 0; i--) {
         const x = seg[i];
         const taper = Math.min(1, i / 6, (n - 1 - i) / 6);
-        ctx.lineTo(x, top[x] + padTop + th * 0.3 * taper + dy);
+        g.lineTo(x, top[x] + padTop + th * bottom * taper + dy);
       }
-      ctx.closePath();
-      ctx.fill();
+      g.closePath();
+      g.fill();
     }
   };
   // เงาฟ้าใต้ก้อนหิมะ แยกหิมะออกจากขอบขาวของสติกเกอร์
@@ -71,7 +72,21 @@ export function snowCapCanvas(img, thicknessRatio = 0.04) {
   drawBand('#DCEBF7', th * 0.08, 1);
   drawBand('#FFFFFF', -th * 0.04, 0.82);
 
-  // ย้อยเล็กน้อย + ประกายเกล็ดหิมะ
+  // แผนที่การสะสม: วาดชั้นหนาสุด (ค่า 1) ก่อน แล้วชั้นบางลงเรื่อยๆ ด้วยค่าที่น้อยลง (darken = เก็บค่าน้อยสุด)
+  const gc = document.createElement('canvas');
+  gc.width = W; gc.height = H + padTop;
+  const gx = gc.getContext('2d');
+  gx.fillStyle = '#fff';
+  gx.fillRect(0, 0, W, H + padTop);
+  gx.globalCompositeOperation = 'darken';
+  const STEPS = 16;
+  for (let i = STEPS; i >= 1; i--) {
+    const v = Math.round((i / STEPS) * 250);
+    drawBand(`rgb(${v},${v},${v})`, 0, i / STEPS, 0.55, gx);
+  }
+
+  // ย้อยเล็กน้อย + ประกายเกล็ดหิมะ (ย้อยจะโผล่เมื่อหิมะหนาแล้ว)
+  gx.fillStyle = 'rgb(215,215,215)';
   for (const seg of segments) {
     if (seg.length < 30) continue;
     const drips = Math.floor(seg.length / 60);
@@ -80,9 +95,11 @@ export function snowCapCanvas(img, thicknessRatio = 0.04) {
       const y = top[x] + padTop + th * 0.25;
       const r = th * (0.22 + Math.random() * 0.18);
       ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath();
-      ctx.ellipse(x, y + r * 0.6, r, r * 1.4, 0, 0, Math.PI * 2);
-      ctx.fill();
+      for (const g of [ctx, gx]) {
+        g.beginPath();
+        g.ellipse(x, y + r * 0.6, r, r * 1.4, 0, 0, Math.PI * 2);
+        g.fill();
+      }
     }
     for (let k = 0; k < seg.length / 12; k++) {
       const x = seg[Math.floor(Math.random() * seg.length)];
@@ -91,7 +108,7 @@ export function snowCapCanvas(img, thicknessRatio = 0.04) {
       ctx.fillRect(x, y, 1.5, 1.5);
     }
   }
-  return { canvas: c, padTop };
+  return { canvas: c, grow: gc, padTop };
 }
 
 /** หิมะตกด้านหน้าบอร์ด (พิกัดของบอร์ด: กว้าง 1 หน่วย) */
@@ -100,17 +117,19 @@ export function makeSnowfall(aspect) {
   c.width = c.height = 64;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  // ขอบเทาฟ้าจางๆ ให้เกล็ดหิมะยังมองเห็นได้เมื่อตกผ่านส่วนสีขาวของบอร์ด
   g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.85)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
+  g.addColorStop(0.5, 'rgba(250,253,255,0.95)');
+  g.addColorStop(0.68, 'rgba(120,150,185,0.45)');
+  g.addColorStop(1, 'rgba(120,150,185,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
 
   const group = new THREE.Group();
   const layers = [
-    { count: 220, size: 0.011, zMin: 0.0, zMax: 0.12 },
-    { count: 90, size: 0.02, zMin: 0.1, zMax: 0.3 },
+    { count: 320, size: 0.016, zMin: 0.005, zMax: 0.12 },
+    { count: 110, size: 0.03, zMin: 0.1, zMax: 0.3 },
   ];
   const top = aspect / 2 + 0.12, bottom = -aspect / 2 - 0.05, span = top - bottom;
   const sets = layers.map((L) => {

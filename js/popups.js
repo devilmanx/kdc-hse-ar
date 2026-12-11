@@ -47,17 +47,32 @@ function silhouetteTexture(img) {
   return canvasTexture(c);
 }
 
+// หิมะเกาะขอบบน: mesh.userData.grow.value (0–1) = ความหนาที่สะสมแล้ว
 function snowCapPlane(img, w, h, ratio) {
-  const { canvas, padTop } = snowCapCanvas(img, ratio);
+  const { canvas, grow, padTop } = snowCapCanvas(img, ratio);
   const hc = (h * canvas.height) / img.height;
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, hc),
-    new THREE.MeshBasicMaterial({ map: canvasTexture(canvas), transparent: true, opacity: 0, depthWrite: false })
-  );
+  const growTex = new THREE.CanvasTexture(grow); // ค่าดิบ ไม่แปลงสี
+  const uGrow = { value: 0 };
+  const mat = new THREE.MeshBasicMaterial({
+    map: canvasTexture(canvas), alphaMap: growTex, transparent: true, depthWrite: false,
+  });
+  // ใช้ alphaMap เป็น "เกณฑ์": พิกเซลจะปรากฏเมื่อ uGrow สะสมถึงค่าของมัน
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGrow = uGrow;
+    shader.fragmentShader = 'uniform float uGrow;\n' + shader.fragmentShader.replace(
+      '#include <alphamap_fragment>',
+      'float thr = texture2D( alphaMap, vAlphaMapUv ).g; diffuseColor.a *= smoothstep( thr - 0.05, thr, uGrow );'
+    );
+  };
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, hc), mat);
   mesh.position.y = h / 2 + (h * padTop) / img.height - hc / 2;
   mesh.renderOrder = 3;
+  mesh.userData.grow = uGrow;
   return mesh;
 }
+
+// ความหนาหิมะตามเวลาที่ส่องบอร์ดสะสม: โรยบางๆ เร็วๆ ก่อน แล้วค่อยๆ หนาจนเต็มใน ~30 วินาที
+const snowDepth = (secs) => (secs <= 0 ? 0 : clamp01(secs / 2.5) * 0.18 + clamp01(secs / 30) * 0.82);
 
 async function makePopup(def, layout) {
   const img = await loadImage(`assets/cutouts/${def.name}.png`);
@@ -199,6 +214,8 @@ export async function buildScene(root, popupDefs, aspect) {
   root.add(sweep, sparkles, snowfall, boardCap);
 
   let shownAt = null;
+  let snowTime = 0; // วินาทีที่หิมะตกสะสม (ไม่รีเซ็ตเมื่อหลุดการส่อง)
+  let lastT = null;
   return {
     targets: popups.map((p) => p.body),
     show(t) { shownAt = t; },
@@ -209,13 +226,16 @@ export async function buildScene(root, popupDefs, aspect) {
     },
     update(t) {
       const since = shownAt == null ? -1 : t - shownAt;
+      if (since > 1.2 && lastT != null) snowTime += Math.min(t - lastT, 0.1);
+      lastT = t;
       // แสงกวาด 0–1.1 วินาที แล้วเหลือกรอบเรืองแสงจางๆ
       sweep.material.uniforms.uT.value = -0.3 + clamp01(since / 1.1) * 1.6;
       sweep.material.uniforms.uA.value = since < 0 ? 0 : since < 1.1 ? 1 : 0.25 + 0.15 * Math.sin(t * 2);
       sparkles.material.opacity = since < 0 ? 0 : clamp01((since - 0.8) / 1) * 0.9;
       sparkles.userData.update(t);
       snowfall.userData.update(t, since < 0 ? 0 : clamp01((since - 0.3) / 1.5) * 0.95);
-      boardCap.material.opacity = since < 0 ? 0 : clamp01((since - 1.2) / 1.2);
+      boardCap.visible = since >= 0;
+      boardCap.userData.grow.value = snowDepth(snowTime);
 
       for (const p of popups) {
         const k = since < 0 ? 0 : clamp01((since - 0.45 - p.def.order * 0.13) / 0.7);
@@ -226,7 +246,7 @@ export async function buildScene(root, popupDefs, aspect) {
         p.lift.visible = k > 0;
         p.shadow.material.opacity = 0.42 * clamp01(k * 1.5);
         p.socket.material.opacity = 0.82 * clamp01(k * 2);
-        if (p.cap) p.cap.material.opacity = since < 0 ? 0 : clamp01((since - 1.4 - p.def.order * 0.13) / 0.9);
+        if (p.cap) p.cap.userData.grow.value = snowDepth(snowTime - p.def.order * 0.2);
         p.shadow.position.set(z * 0.18, -z * 0.28, 0.0015);
         p.shadow.scale.setScalar(1 + z * 1.6);
         // แตะ: หมุนรอบตัว 1 รอบ + เด้ง
